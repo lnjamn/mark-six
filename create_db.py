@@ -444,8 +444,10 @@ configs = [
     ("smtp_port", "587", "SMTP 端口"),
     ("smtp_username", "", "SMTP 用户名"),
     ("smtp_password", "", "SMTP 密码"),
+    ("smtp_use_tls", "true", "SMTP 启用 TLS（STARTTLS）"),
+    ("smtp_use_ssl", "", "SMTP 启用 SSL（空为自动：跟随TLS取反）"),
     ("activation_request_notify_emails", "", "激活申请通知邮箱"),
-    ("notify_email_enabled", "true", "启用邮件通知"),
+    ("notify_email_enabled", "true", "启用邮件通道（用户需在用户中心自行开启接收）"),
     ("site_name", "AI数据分析预测系统", "站点名称"),
     ("site_description", "", "站点描述"),
     ("seo_title", "彩研所 - 香港澳门彩票数据分析与智能预测", "SEO标题"),
@@ -471,6 +473,9 @@ configs = [
     ("auto_optimize_enabled", "false", "启用策略自动优化"),
     ("auto_optimize_level", "balanced", "策略自动优化等级"),
     ("auto_optimize_min_gain", "0.6", "策略自动优化最小收益阈值"),
+    ("adsense_enabled", "false", "启用 Google AdSense 广告"),
+    ("adsense_client_id", "", "Google AdSense 发布商 ID（ca-pub-开头）"),
+    ("adsense_adsense_txt", "", "ads.txt 内容（AdSense 后台提供，一行一条记录）"),
 ]
 
 for key, value, description in configs:

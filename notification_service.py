@@ -104,6 +104,8 @@ def get_user_notification_config(user):
         return {}
     return {
         'station_enabled': _is_enabled(_user_config_key(user_id, 'station_enabled'), 'true'),
+        # 邮件通知是用户主动订阅项：默认关闭，由用户在用户中心自行开启。
+        'email_enabled': _is_enabled(_user_config_key(user_id, 'email_enabled'), 'false'),
         'webhook_enabled': _is_enabled(_user_config_key(user_id, 'webhook_enabled')),
         'webhook_url': _get_config(_user_config_key(user_id, 'webhook_url')),
         'telegram_enabled': _is_enabled(_user_config_key(user_id, 'telegram_enabled')),
@@ -124,6 +126,7 @@ def save_user_notification_config(user, form):
         return
     values = {
         'station_enabled': 'true' if 'station_enabled' in form else 'false',
+        'email_enabled': 'true' if 'email_enabled' in form else 'false',
         'webhook_enabled': 'true' if 'webhook_enabled' in form else 'false',
         'webhook_url': (form.get('webhook_url') or '').strip(),
         'telegram_enabled': 'true' if 'telegram_enabled' in form else 'false',
@@ -202,6 +205,22 @@ def has_email_config():
     ])
 
 
+def _smtp_connection_mode():
+    """解析 SMTP 连接模式：是否走 SSL 直连、是否用 STARTTLS。
+
+    - `smtp_use_tls` 默认开启（STARTTLS）；
+    - `smtp_use_ssl` 为空表示自动：跟随 TLS 取反——启用 TLS 时默认关闭 SSL，
+      未启用 TLS 时默认启用 SSL；显式配置 true/false 时以配置为准。
+    """
+    use_tls = str(SystemConfig.get_config('smtp_use_tls', 'true') or 'true').strip().lower() == 'true'
+    raw_ssl = str(SystemConfig.get_config('smtp_use_ssl', '') or '').strip().lower()
+    if raw_ssl in ('true', 'false'):
+        use_ssl = raw_ssl == 'true'
+    else:
+        use_ssl = not use_tls
+    return use_tls, use_ssl
+
+
 def send_html_email(email, subject, html_body):
     from flask import has_app_context
     if not has_app_context():
@@ -230,8 +249,13 @@ def send_html_email(email, subject, html_body):
     msg.attach(MIMEText(html_body, 'html', 'utf-8'))
 
     # 给 SMTP 每段加超时，避免邮箱服务慢时无限阻塞调用线程。
-    server = smtplib.SMTP(smtp_server, smtp_port, timeout=15)
-    server.starttls()
+    use_tls, use_ssl = _smtp_connection_mode()
+    if use_ssl:
+        server = smtplib.SMTP_SSL(smtp_server, smtp_port, timeout=15)
+    else:
+        server = smtplib.SMTP(smtp_server, smtp_port, timeout=15)
+        if use_tls:
+            server.starttls()
     server.login(smtp_username, smtp_password)
     server.send_message(msg)
     server.quit()
@@ -269,7 +293,8 @@ def _send_webhook(title, content, event_type='general', user=None, link_url=None
     elif 'oapi.dingtalk.com' in lower_url:
         payload = {'msgtype': 'text', 'text': {'content': bot_text}}
 
-    requests.post(webhook_url, json=payload, timeout=10).raise_for_status()
+    # 用户可控 URL：禁用重定向，防止 302 跳转到内网地址绕过 SSRF 校验。
+    requests.post(webhook_url, json=payload, timeout=10, allow_redirects=False).raise_for_status()
     return True
 
 
@@ -327,7 +352,8 @@ def _send_bark(title, content, link_url=None, config=None):
     payload = {'title': title, 'body': _plain_text(content)}
     if link_url:
         payload['url'] = link_url
-    requests.post(f'{server_url}/{device_key}', json=payload, timeout=10).raise_for_status()
+    # 用户可控 URL：禁用重定向，防止 302 跳转到内网地址绕过 SSRF 校验。
+    requests.post(f'{server_url}/{device_key}', json=payload, timeout=10, allow_redirects=False).raise_for_status()
     return True
 
 
@@ -390,7 +416,12 @@ def notify_user(user, title, content, html_content=None, event_type='general', l
             db.session.rollback()
             results['station'] = str(exc)
 
-    if user and user.email and _is_enabled('notify_email_enabled', 'true'):
+    if (
+        user
+        and user.email
+        and user_config.get('email_enabled')
+        and _is_enabled('notify_email_enabled', 'true')
+    ):
         try:
             send_html_email(user.email, email_subject or title, html_content or text_to_html(content))
             results['email'] = True
@@ -435,7 +466,17 @@ def notify_admins(title, content, html_content=None, event_type='admin', link_ur
     if _is_enabled('notify_email_enabled', 'true'):
         recipients = list(email_recipients or [])
         if not recipients:
-            recipients = [admin.email for admin in admin_users if admin.email]
+            # 未显式指定收件人时，只发给在用户中心开启邮件的管理员。
+            recipients = []
+            for admin in admin_users:
+                if not admin.email:
+                    continue
+                try:
+                    if not get_user_notification_config(admin).get('email_enabled'):
+                        continue
+                except Exception:
+                    continue
+                recipients.append(admin.email)
         email_results = []
         for email in recipients:
             if not email or email in sent_to:

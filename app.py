@@ -850,6 +850,7 @@ def apply_content_security_policy(response):
             nonce,
             handler_hashes=handler_hashes,
             allow_inline_handlers=allow_inline_handlers,
+            adsense=_adsense_enabled(),
         )
         header = "Content-Security-Policy-Report-Only" if _CSP_REPORT_ONLY else "Content-Security-Policy"
         response.headers[header] = policy
@@ -902,6 +903,39 @@ def _safe_system_config(key, default=""):
         return default
 
 
+# Google AdSense 发布商 ID 形如 ca-pub-1234567890123456。
+# 只放行合法格式，避免配置值被拼进脚本 URL 时夹带其他内容。
+_ADSENSE_CLIENT_RE = re.compile(r"^ca-pub-\d{4,}$")
+
+
+def _adsense_client_id():
+    raw = str(_safe_system_config("adsense_client_id", "") or "").strip()
+    return raw if _ADSENSE_CLIENT_RE.fullmatch(raw) else ""
+
+
+def _adsense_enabled():
+    if str(_safe_system_config("adsense_enabled", "false")).strip().lower() != "true":
+        return False
+    return bool(_adsense_client_id())
+
+
+@app.route("/ads.txt")
+def ads_txt():
+    """AdSense 要求在站点根路径提供 ads.txt；内容由后台配置维护。"""
+    if not _adsense_enabled():
+        return Response("", mimetype="text/plain"), 404
+    raw = str(_safe_system_config("adsense_adsense_txt", "") or "")
+    lines = []
+    for line in raw.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        line = line.strip()
+        # 只放行 ads.txt 记录的合法字符（域名、ID、逗号、DIRECT/RESELLER 等）
+        if line and re.fullmatch(r"[A-Za-z0-9. ,=_\-]+", line):
+            lines.append(line)
+    if not lines:
+        return Response("", mimetype="text/plain"), 404
+    return Response("\n".join(lines) + "\n", mimetype="text/plain")
+
+
 @app.context_processor
 def inject_system_settings():
     default_seo_title = "彩研所 - 香港澳门彩票数据分析与智能预测"
@@ -927,6 +961,8 @@ def inject_system_settings():
         "system_description": system_description,
         "seo_title": seo_title,
         "seo_description": seo_description,
+        "adsense_enabled": _adsense_enabled(),
+        "adsense_client_id": _adsense_client_id(),
     }
 
 _startup_log_lock_path = None
@@ -2709,9 +2745,13 @@ def _normalize_hkjc_draw_record(record):
         return None
     all_numbers = numbers + [special]
     wave = ",".join(_hkjc_number_color(n) for n in all_numbers) or ""
+    draw_date = _parse_hkjc_date_part(record.get("drawDate"))
     return {
-        "id": _convert_hkjc_period(record.get("year"), record.get("no")),
-        "date": _parse_hkjc_date_part(record.get("drawDate")),
+        "id": LotteryDraw.normalize_draw_id(
+            _convert_hkjc_period(record.get("year"), record.get("no")),
+            draw_date,
+        ),
+        "date": draw_date,
         "no": numbers,
         "sno": special,
         "sno_zodiac": "",
@@ -3377,7 +3417,7 @@ def load_hk_data(force_refresh=False):
             wave = record.get("wave", "").split(',')
             
             normalized_data.append({
-                "id": record.get("expect"),
+                "id": LotteryDraw.normalize_draw_id(record.get("expect"), record.get("openTime")),
                 "date": record.get("openTime"),
                 "no": numbers[:6],
                 "sno": numbers[6],
@@ -3452,7 +3492,8 @@ def _fetch_macau_data_from_api(year):
             simplified_zodiacs = [ZODIAC_TRAD_TO_SIMP.get(z, z) for z in traditional_zodiacs]
             
             normalized_data.append({
-                "id": record.get("expect"), "date": record.get("openTime"), "no": numbers[:6], "sno": numbers[6],
+                "id": LotteryDraw.normalize_draw_id(record.get("expect"), record.get("openTime")),
+                "date": record.get("openTime"), "no": numbers[:6], "sno": numbers[6],
                 "sno_zodiac": simplified_zodiacs[6] if len(simplified_zodiacs) >= 7 else "",
                 "raw_wave": record.get("wave", ""), "raw_zodiac": ",".join(simplified_zodiacs)
             })
@@ -12368,6 +12409,87 @@ def index():
     
     return render_template('index.html', user=user, show_normal_numbers=bool(user.show_normal_numbers))
 
+
+_LUNAR_HEAVENLY_STEMS = ('甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸')
+_LUNAR_EARTHLY_BRANCHES = ('子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥')
+_LUNAR_MONTH_NAMES = ('正', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '腊')
+_LUNAR_DAY_NAMES = {
+    10: '初十', 20: '二十', 30: '三十',
+    1: '初一', 2: '初二', 3: '初三', 4: '初四', 5: '初五',
+    6: '初六', 7: '初七', 8: '初八', 9: '初九',
+    11: '十一', 12: '十二', 13: '十三', 14: '十四', 15: '十五',
+    16: '十六', 17: '十七', 18: '十八', 19: '十九',
+    21: '廿一', 22: '廿二', 23: '廿三', 24: '廿四', 25: '廿五',
+    26: '廿六', 27: '廿七', 28: '廿八', 29: '廿九',
+}
+
+
+def _lunar_ganzhi_year(year):
+    """按农历年数字返回干支，如 2027 -> 丁未。"""
+    stem = _LUNAR_HEAVENLY_STEMS[((year - 4) % 10 + 10) % 10]
+    branch = _LUNAR_EARTHLY_BRANCHES[((year - 4) % 12 + 12) % 12]
+    return f'{stem}{branch}'
+
+
+@app.route('/api/lunar_info')
+def lunar_info_api():
+    """返回服务端权威的农历信息，供首页时钟面板使用。
+
+    农历数据与项目其余口径统一使用 lunardate + ZodiacSetting 春节表，
+    避免浏览器 Intl 实现差异导致农历日期 / 新年倒计时偏差。
+    """
+    from models import ZodiacSetting
+
+    today = datetime.now().date()
+    lunar_year = None
+    lunar_month = None
+    lunar_day = None
+    is_leap_month = False
+    try:
+        from lunardate import LunarDate
+        lunar = LunarDate.fromSolarDate(today.year, today.month, today.day)
+        lunar_year = lunar.year
+        lunar_month = lunar.month
+        lunar_day = lunar.day
+        is_leap_month = bool(lunar.isLeapMonth)
+    except Exception:
+        lunar_year = ZodiacSetting.get_zodiac_year_for_date(datetime.now())
+
+    lunar_month_text = ''
+    if lunar_month:
+        lunar_month_text = ('闰' if is_leap_month else '') + _LUNAR_MONTH_NAMES[lunar_month - 1] + '月'
+    lunar_day_text = _LUNAR_DAY_NAMES.get(lunar_day, str(lunar_day or ''))
+
+    # 下一农历新年：优先使用权威春节表，缺失时按当前农历年 +1 兜底。
+    next_new_year_date = None
+    next_lunar_year = (lunar_year + 1) if lunar_year else datetime.now().year + 1
+    new_year_table = ZodiacSetting._LUNAR_NEW_YEAR_DATES
+    # 若今天已过某年春节，则下一年春节对应的是 lunar_year + 1。
+    candidate_year = (lunar_year + 1) if lunar_year else today.year
+    for year in range(candidate_year - 1, candidate_year + 3):
+        nyd = new_year_table.get(year)
+        if nyd and nyd > today:
+            next_new_year_date = nyd
+            next_lunar_year = year
+            break
+
+    days_remaining = None
+    if next_new_year_date:
+        days_remaining = (next_new_year_date - today).days
+
+    return jsonify({
+        'success': True,
+        'date_key': f'{today.year}-{today.month}-{today.day}',
+        'lunar_year': lunar_year,
+        'ganzhi': _lunar_ganzhi_year(lunar_year) if lunar_year else '',
+        'lunar_month_day': f'{lunar_month_text}{lunar_day_text}'.strip(),
+        'next_lunar_year': next_lunar_year,
+        'next_ganzhi': _lunar_ganzhi_year(next_lunar_year),
+        'next_new_year_date': next_new_year_date.isoformat() if next_new_year_date else '',
+        'days_remaining': days_remaining,
+    })
+
+
 def get_yearly_data(region, year):
     print(f"获取年度数据: 地区={region}, 年份={year}")
     
@@ -12625,12 +12747,14 @@ def save_draws_to_database(draws, region):
         before_latest = _latest_draw_cache_marker(region)
         count = 0
         for draw in draws:
+            # 结算与入库使用同一份修正后的期号
+            period = LotteryDraw.normalize_draw_id(draw.get('id'), draw.get('date'))
             # 调用LotteryDraw模型的save_draw方法保存记录
             if LotteryDraw.save_draw(region, draw):
                 count += 1
-                settled = settle_pending_manual_bets(region, draw.get('id'))
+                settled = settle_pending_manual_bets(region, period)
                 if settled:
-                    print(f"已自动结算{settled}条手动下注记录，期号: {draw.get('id')}")
+                    print(f"已自动结算{settled}条手动下注记录，期号: {period}")
         
         after_latest = _latest_draw_cache_marker(region)
         if count and before_latest != after_latest:
@@ -14013,10 +14137,13 @@ def deliver_winning_notification(user_id, snapshots, region, draw_data=None):
     if not user or not user.email:
         return
     predictions = [SimpleNamespace(**snapshot) for snapshot in snapshots]
-    send_combined_winning_email(user, predictions, region, draw_data)
+    results = send_combined_winning_email(user, predictions, region, draw_data) or {}
+    # 邮件是用户级订阅（默认关闭），这里如实记录各渠道结果，避免日志误报“已发送”。
+    channels = sorted(key for key, value in results.items() if value is True)
     print(
-        f"[notify] 已发送命中通知 user={user.username} region={region} "
-        f"period={snapshots[0].get('period')} strategies={len(snapshots)}"
+        f"[notify] 命中通知已处理 user={user.username} region={region} "
+        f"period={snapshots[0].get('period')} strategies={len(snapshots)} "
+        f"channels={channels or 'none'}"
     )
 
 
@@ -15418,7 +15545,7 @@ def send_combined_winning_email(user, predictions, region, draw_data=None):
         tone='green',
     )
     
-    notify_user(
+    return notify_user(
         user,
         subject,
         text_content,
@@ -15477,8 +15604,13 @@ def init_database():
             ('smtp_port', '587', 'SMTP端口'),
             ('smtp_username', '', 'SMTP用户名'),
             ('smtp_password', '', 'SMTP密码'),
+            ('smtp_use_tls', 'true', 'SMTP 启用 TLS（STARTTLS）'),
+            ('smtp_use_ssl', '', 'SMTP 启用 SSL（空为自动：跟随TLS取反）'),
             ('site_base_url', '', '站点对外地址（邮件/回调链接基于此生成，留空则用当前访问域名）'),
-            ('notify_email_enabled', 'true', '启用邮件推送'),
+            ('notify_email_enabled', 'true', '启用邮件通道（用户需在用户中心自行开启接收）'),
+            ('adsense_enabled', 'false', '启用 Google AdSense 广告'),
+            ('adsense_client_id', '', 'Google AdSense 发布商 ID（ca-pub-开头）'),
+            ('adsense_adsense_txt', '', 'ads.txt 内容（AdSense 后台提供，一行一条记录）'),
         ]
         
         for key, value, description in configs:

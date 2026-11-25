@@ -980,7 +980,9 @@ def macau_draw_import():
         
         for record in records:
             try:
-                draw_id = str(record.get('expect', '')).strip()
+                draw_id = LotteryDraw.normalize_draw_id(
+                    record.get('expect'), record.get('openTime')
+                )
                 if not draw_id:
                     continue
 
@@ -1147,7 +1149,9 @@ def hk_draw_import():
         merged_ids = set(merged_draws.keys())
         for record in records:
             try:
-                draw_id = str(record.get('expect', '')).strip()
+                draw_id = LotteryDraw.normalize_draw_id(
+                    record.get('expect'), record.get('openTime')
+                )
                 if not draw_id:
                     continue
                 if not draw_id.startswith(str(year)):
@@ -1595,6 +1599,8 @@ SYSTEM_CONFIG_DEFAULTS = {
     'smtp_port': '587',
     'smtp_username': '',
     'smtp_password': '',
+    'smtp_use_tls': 'true',
+    'smtp_use_ssl': '',
     'activation_request_notify_emails': '',
     'notify_email_enabled': 'true',
     'site_name': 'AI数据分析预测系统',
@@ -1622,17 +1628,36 @@ SYSTEM_CONFIG_DEFAULTS = {
     'auto_optimize_enabled': 'false',
     'auto_optimize_level': 'balanced',
     'auto_optimize_min_gain': '0.6',
+    'adsense_enabled': 'false',
+    'adsense_client_id': '',
+    'adsense_adsense_txt': '',
 }
+
+# 表单里以复选框呈现的开关：未勾选时浏览器根本不会提交该字段，
+# 必须按“存在即 true”处理，否则回退到默认值会让开关永远关不掉。
+BOOLEAN_CONFIG_KEYS = frozenset({
+    'notify_email_enabled',
+    'allow_registration',
+    'require_email_verification',
+    'enable_turnstile',
+    'enable_github_login',
+    'enable_personalized_predictions',
+    'auto_optimize_enabled',
+    'adsense_enabled',
+    'smtp_use_tls',
+})
 
 @admin_bp.route('/system_config', methods=['GET', 'POST'])
 @admin_required
 def system_config():
     try:
         if request.method == 'POST':
-            configs = {
-                key: request.form.get(key, default)
-                for key, default in SYSTEM_CONFIG_DEFAULTS.items()
-            }
+            configs = {}
+            for key, default in SYSTEM_CONFIG_DEFAULTS.items():
+                if key in BOOLEAN_CONFIG_KEYS:
+                    configs[key] = 'true' if request.form.get(key) else 'false'
+                else:
+                    configs[key] = request.form.get(key, default)
 
             retention_keys = (
                 'prediction_record_retention_days',
