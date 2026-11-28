@@ -62,22 +62,137 @@ class _MarkSixAppState extends State<MarkSixApp> {
           secondary: const Color(0xFFF4B547),
         ),
         fontFamily: 'NotoSansSC',
-        textTheme: ThemeData.light().textTheme.apply(fontFamily: 'NotoSansSC'),
+        textTheme: ThemeData.light().textTheme.apply(
+              fontFamily: 'NotoSansSC',
+              displayColor: const Color(0xFF1F2937),
+              bodyColor: const Color(0xFF1F2937),
+            ),
         primaryTextTheme:
             ThemeData.light().textTheme.apply(fontFamily: 'NotoSansSC'),
         useMaterial3: true,
         scaffoldBackgroundColor: const Color(0xFFF6F7FB),
         appBarTheme: const AppBarTheme(
           backgroundColor: Color(0xFFF6F7FB),
+          foregroundColor: Color(0xFF1F2937),
           elevation: 0,
           centerTitle: true,
+          titleTextStyle: TextStyle(
+            fontFamily: 'NotoSansSC',
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
+            color: Color(0xFF1F2937),
+          ),
+        ),
+        cardTheme: CardThemeData(
+          color: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: Colors.grey.shade200),
+          ),
+        ),
+        dividerTheme: DividerThemeData(
+          color: Colors.grey.shade200,
+          thickness: 1,
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
           fillColor: Colors.white,
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: BorderSide.none,
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: Colors.grey.shade200),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: Colors.grey.shade200),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(
+              color: Color(0xFFB91C1C),
+              width: 1.5,
+            ),
+          ),
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFFB91C1C),
+            foregroundColor: Colors.white,
+            minimumSize: const Size(0, 44),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            textStyle: const TextStyle(
+              fontFamily: 'NotoSansSC',
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(0, 44),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            textStyle: const TextStyle(
+              fontFamily: 'NotoSansSC',
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFF1F2937),
+            side: BorderSide(color: Colors.grey.shade300),
+            minimumSize: const Size(0, 40),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            textStyle: const TextStyle(
+              fontFamily: 'NotoSansSC',
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(
+            foregroundColor: const Color(0xFFB91C1C),
+            textStyle: const TextStyle(
+              fontFamily: 'NotoSansSC',
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: Colors.white,
+          indicatorColor: const Color(0xFFB91C1C).withOpacity(0.12),
+          elevation: 0,
+          labelTextStyle: WidgetStateProperty.resolveWith((states) {
+            final selected = states.contains(WidgetState.selected);
+            return TextStyle(
+              fontFamily: 'NotoSansSC',
+              fontSize: 11,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected
+                  ? const Color(0xFFB91C1C)
+                  : const Color(0xFF6B7280),
+            );
+          }),
+        ),
+        dialogTheme: DialogThemeData(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
           ),
         ),
       ),
@@ -1422,8 +1537,6 @@ class _ManualPickScreenState extends State<ManualPickScreen> {
 
   final TextEditingController _periodController = TextEditingController();
   final TextEditingController _bettorController = TextEditingController();
-  final TextEditingController _stakeSpecialController =
-      TextEditingController(text: '10');
   final TextEditingController _stakeCommonController =
       TextEditingController(text: '10');
   final TextEditingController _numberOddsController =
@@ -1449,6 +1562,19 @@ class _ManualPickScreenState extends State<ManualPickScreen> {
   bool _loadingBets = false;
   List<Map<String, dynamic>> _manualBets = [];
   bool _showAllManualBetPeriods = false;
+  final TextEditingController _unifiedAmountController =
+      TextEditingController(text: '20');
+  String _conditionTab = 'zodiac';
+  final Map<int, String> _zodiacByNumber = {};
+  bool _showConditionDialog = false;
+  bool _showOddsDialog = false;
+  bool _showRecordsDialog = false;
+  String _recordField = 'period';
+  final TextEditingController _recordKeywordController =
+      TextEditingController();
+  int _recordPage = 1;
+  static const int _recordPageSize = 4;
+
 
   bool get _activationValid => widget.appState.activationValid;
 
@@ -1858,6 +1984,17 @@ class _ManualPickScreenState extends State<ManualPickScreen> {
                   ),
                 ),
               ),
+              if (status != 'settled' && recordId != null)
+                IconButton(
+                  tooltip: '结算',
+                  icon: const Icon(Icons.check_circle_outline, color: Colors.green),
+                  onPressed: _settling
+                      ? null
+                      : () {
+                          final id = int.tryParse(recordId.toString());
+                          if (id != null) _settleRecord(id);
+                        },
+                ),
               IconButton(
                 tooltip: '删除',
                 icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
@@ -2021,14 +2158,16 @@ class _ManualPickScreenState extends State<ManualPickScreen> {
     setState(() => _region = savedRegion);
     _loadLatestDraw();
     _loadManualBets();
+    _loadZodiacMapping();
   }
 
   @override
   void dispose() {
     _periodController.dispose();
     _bettorController.dispose();
-    _stakeSpecialController.dispose();
     _stakeCommonController.dispose();
+    _unifiedAmountController.dispose();
+    _recordKeywordController.dispose();
     _numberOddsController.dispose();
     _zodiacOddsController.dispose();
     _colorOddsController.dispose();
@@ -2182,218 +2321,38 @@ class _ManualPickScreenState extends State<ManualPickScreen> {
     }
   }
 
-  Future<void> _settleBet() async {
+  Future<void> _settleRecord(int recordId) async {
     if (!await _requireActivation()) return;
     setState(() {
       _settling = true;
       _statusMessage = null;
-      _outcomes = [];
-      _totalStake = 0;
-      _totalProfit = 0;
     });
-    final draw = await _fetchLatestDraw();
-    if (!mounted) return;
-    if (draw == null) {
-      setState(() {
-        _settling = false;
-        _statusMessage = '获取最新开奖失败';
-      });
-      return;
-    }
-
-    final period = _periodController.text.trim();
-    if (period.isEmpty) {
-      setState(() {
-        _settling = false;
-        _statusMessage = '请输入期号';
-      });
-      return;
-    }
-    if (period != draw.id) {
-      setState(() {
-        _settling = false;
-        _statusMessage = '当前期号未开奖，最新期号：${draw.id}';
-      });
-      return;
-    }
-
-    await _saveOddsPrefs();
-
-    final stakeSpecial =
-        double.tryParse(_stakeSpecialController.text.trim()) ?? 0;
-    final stakeCommon =
-        double.tryParse(_stakeCommonController.text.trim()) ?? 0;
-    final betNumber = _betType == 'number';
-    final betZodiac = _betType == 'zodiac';
-    final betColor = _betType == 'color';
-    final betParity = _betType == 'parity';
-
-    if (betNumber && _selectedNumbers.isEmpty) {
-      setState(() {
-        _settling = false;
-        _statusMessage = '请选择号码';
-      });
-      return;
-    }
-    if ((betZodiac || betColor || betParity) && stakeCommon <= 0) {
-      setState(() {
-        _settling = false;
-        _statusMessage = '请输入有效的共用下注金额';
-      });
-      return;
-    }
-
-    if (betNumber) {
-      final numberStakes = _collectNumberStakes();
-      if (numberStakes.length != _selectedNumbers.length) {
+    try {
+      final response = await ApiClient.instance.settleManualBet(recordId);
+      if (response['success'] != true) {
+        if (!mounted) return;
         setState(() {
           _settling = false;
-          _statusMessage = '请为每个号码填写下注金额';
+          _statusMessage = response['message']?.toString() ?? '结算失败';
         });
         return;
       }
-    }
-    if (betZodiac && _selectedZodiacs.isEmpty) {
+      if (!mounted) return;
+      final profit = (response['total_profit'] as num?)?.toDouble();
       setState(() {
         _settling = false;
-        _statusMessage = '请选择生肖';
+        _statusMessage = profit == null
+            ? '结算成功'
+            : '结算成功，盈亏 ${profit.toStringAsFixed(2)} 元';
       });
-      return;
-    }
-    if (betColor && _selectedColors.isEmpty) {
-      setState(() {
-        _settling = false;
-        _statusMessage = '请选择波色';
-      });
-      return;
-    }
-    if (betParity && _selectedParity.isEmpty) {
-      setState(() {
-        _settling = false;
-        _statusMessage = '请选择单双';
-      });
-      return;
-    }
-
-    final specialNumber = draw.specialNumber;
-    final specialZodiac = await _resolveSpecialZodiac(draw);
-    final specialColor = ballColorName(specialNumber);
-    final specialParity =
-        (int.tryParse(specialNumber) ?? 0) % 2 == 0 ? '双' : '单';
-
-    final outcomes = <_ManualBetOutcome>[];
-    double totalStake = 0;
-    double totalProfit = 0;
-
-    if (betNumber) {
-      final odds = double.tryParse(_numberOddsController.text.trim()) ?? 0;
-      final numberStakes = _collectNumberStakes();
-      final totalNumberStake =
-          numberStakes.values.fold(0.0, (sum, value) => sum + value);
-      final hitStake = numberStakes[int.tryParse(specialNumber)] ?? 0;
-      final win = hitStake > 0;
-      final profit = hitStake * odds - totalNumberStake;
-      outcomes.add(_ManualBetOutcome(
-        label: '号码',
-        win: win,
-        profit: profit,
-        stake: totalNumberStake,
-        odds: odds,
-      ));
-      totalStake += totalNumberStake;
-      totalProfit += profit;
-    }
-    if (betZodiac) {
-      final odds = double.tryParse(_zodiacOddsController.text.trim()) ?? 0;
-      final win = specialZodiac.isNotEmpty && _selectedZodiacs.contains(specialZodiac);
-      final profit =
-          win ? stakeCommon * odds - stakeCommon : -stakeCommon;
-      outcomes.add(_ManualBetOutcome(
-        label: '生肖',
-        win: win,
-        profit: profit,
-        stake: stakeCommon,
-        odds: odds,
-      ));
-      totalStake += stakeCommon;
-      totalProfit += profit;
-    }
-    if (betColor) {
-      final odds = double.tryParse(_colorOddsController.text.trim()) ?? 0;
-      final win = specialColor.isNotEmpty && _selectedColors.contains(specialColor);
-      final profit =
-          win ? stakeCommon * odds - stakeCommon : -stakeCommon;
-      outcomes.add(_ManualBetOutcome(
-        label: '波色',
-        win: win,
-        profit: profit,
-        stake: stakeCommon,
-        odds: odds,
-      ));
-      totalStake += stakeCommon;
-      totalProfit += profit;
-    }
-    if (betParity) {
-      final odds = double.tryParse(_parityOddsController.text.trim()) ?? 0;
-      final win = _selectedParity.contains(specialParity);
-      final profit =
-          win ? stakeCommon * odds - stakeCommon : -stakeCommon;
-      outcomes.add(_ManualBetOutcome(
-        label: '单双',
-        win: win,
-        profit: profit,
-        stake: stakeCommon,
-        odds: odds,
-      ));
-      totalStake += stakeCommon;
-      totalProfit += profit;
-    }
-
-    String? saveError;
-    try {
-      final response = await ApiClient.instance.createManualBet(
-        region: _region,
-        period: period,
-        settle: true,
-        recordId: _pendingRecordId,
-        bettorName: _bettorController.text,
-        betNumber: betNumber,
-        betZodiac: betZodiac,
-        betColor: betColor,
-        betParity: betParity,
-        numbers: betNumber ? _selectedNumbers.toList() : <int>[],
-        numberStakes: betNumber ? _buildNumberStakePayload() : null,
-        zodiacs: betZodiac ? _selectedZodiacs.toList() : <String>[],
-        colors: betColor ? _selectedColors.toList() : <String>[],
-        parity: betParity ? _selectedParity.toList() : <String>[],
-        stakeSpecial: _stakeSpecialController.text.trim(),
-        stakeCommon: _stakeCommonController.text.trim(),
-        oddsNumber: _numberOddsController.text.trim(),
-        oddsZodiac: _zodiacOddsController.text.trim(),
-        oddsColor: _colorOddsController.text.trim(),
-        oddsParity: _parityOddsController.text.trim(),
-      );
-      if (response['success'] != true) {
-        saveError = response['message']?.toString() ?? '记录保存失败';
-      }
+      await _loadManualBets();
     } catch (_) {
-      saveError = '记录保存失败';
+      if (!mounted) return;
+      setState(() {
+        _settling = false;
+        _statusMessage = '结算失败，请稍后重试';
+      });
     }
-
-    if (!mounted) return;
-    setState(() {
-      _settling = false;
-      _latestDraw = draw;
-      _outcomes = outcomes;
-      _totalStake = totalStake;
-      _totalProfit = totalProfit;
-      if (saveError != null) {
-        _statusMessage = saveError;
-      } else {
-        _pendingRecordId = null;
-        _loadManualBets();
-      }
-    });
   }
 
   Future<void> _submitBet() async {
@@ -2413,8 +2372,6 @@ class _ManualPickScreenState extends State<ManualPickScreen> {
 
     await _saveOddsPrefs();
 
-    final stakeSpecial =
-        double.tryParse(_stakeSpecialController.text.trim()) ?? 0;
     final stakeCommon =
         double.tryParse(_stakeCommonController.text.trim()) ?? 0;
     final betNumber = _betType == 'number';
@@ -2483,7 +2440,7 @@ class _ManualPickScreenState extends State<ManualPickScreen> {
         zodiacs: betZodiac ? _selectedZodiacs.toList() : <String>[],
         colors: betColor ? _selectedColors.toList() : <String>[],
         parity: betParity ? _selectedParity.toList() : <String>[],
-        stakeSpecial: _stakeSpecialController.text.trim(),
+        stakeSpecial: '0',
         stakeCommon: _stakeCommonController.text.trim(),
         oddsNumber: _numberOddsController.text.trim(),
         oddsZodiac: _zodiacOddsController.text.trim(),
@@ -2535,6 +2492,8 @@ class _ManualPickScreenState extends State<ManualPickScreen> {
                 _numberStakeControllers.remove(number)?.dispose();
               } else {
                 _selectedNumbers.add(number);
+                _numberStakeControllers[number]?.text =
+                    _unifiedAmountController.text.trim();
               }
               _syncNumberStakeControllers();
               _clearPending();
@@ -2581,10 +2540,12 @@ class _ManualPickScreenState extends State<ManualPickScreen> {
             _latestDraw = null;
             _nextPeriod = '';
             _periodController.clear();
+            _zodiacByNumber.clear();
             _clearPending();
           });
           _loadLatestDraw(showLoading: false, replacePeriod: true);
           _loadManualBets();
+          _loadZodiacMapping();
         },
         child: Container(
           height: 48,
@@ -2647,7 +2608,7 @@ class _ManualPickScreenState extends State<ManualPickScreen> {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected ? color : color.withOpacity(0.10),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: selected ? color : color.withOpacity(0.35),
               width: selected ? 1.5 : 1,
@@ -2657,7 +2618,7 @@ class _ManualPickScreenState extends State<ManualPickScreen> {
             label,
             style: TextStyle(
               color: selected ? Colors.white : color,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               fontSize: 14,
             ),
           ),
@@ -2698,6 +2659,858 @@ class _ManualPickScreenState extends State<ManualPickScreen> {
     );
   }
 
+  bool _hasSelection() {
+    switch (_betType) {
+      case 'number':
+        return _selectedNumbers.isNotEmpty;
+      case 'zodiac':
+        return _selectedZodiacs.isNotEmpty;
+      case 'color':
+        return _selectedColors.isNotEmpty;
+      case 'parity':
+        return _selectedParity.isNotEmpty;
+      default:
+        return false;
+    }
+  }
+
+  int get _selectedCount {
+    switch (_betType) {
+      case 'number':
+        return _selectedNumbers.length;
+      case 'zodiac':
+        return _selectedZodiacs.length;
+      case 'color':
+        return _selectedColors.length;
+      case 'parity':
+        return _selectedParity.length;
+      default:
+        return 0;
+    }
+  }
+
+  double _currentTotalStake() {
+    if (_betType == 'number') {
+      return _numberStakeControllers.values.fold(
+        0.0,
+        (sum, controller) =>
+            sum + (double.tryParse(controller.text.trim()) ?? 0),
+      );
+    }
+    return (double.tryParse(_stakeCommonController.text.trim()) ?? 0) *
+        _selectedCount;
+  }
+
+  Future<void> _loadZodiacMapping() async {
+    if (_zodiacByNumber.isNotEmpty) return;
+    try {
+      final res = await ApiClient.instance.getZodiacs(
+        numbers: List.generate(49, (index) => '${index + 1}'),
+        region: _region,
+        year: DateTime.now().year.toString(),
+      );
+      final normal = res['normal_zodiacs'];
+      final map = <int, String>{};
+      if (normal is List) {
+        for (var i = 0; i < normal.length && i < 48; i++) {
+          map[i + 1] = normal[i].toString();
+        }
+      }
+      final special = res['special_zodiac']?.toString() ?? '';
+      if (special.isNotEmpty) map[49] = special;
+      if (!mounted) return;
+      setState(() => _zodiacByNumber.addAll(map));
+    } catch (_) {}
+  }
+
+  void _applyUnifiedAmount([String? value]) {
+    final raw = (value ?? _unifiedAmountController.text).trim();
+    if (_betType == 'number') {
+      for (final number in _selectedNumbers) {
+        final controller = _numberStakeControllers.putIfAbsent(
+          number,
+          () => TextEditingController(text: raw),
+        );
+        controller.text = raw;
+      }
+    } else {
+      _stakeCommonController.text = raw;
+    }
+    setState(_clearPending);
+  }
+
+  List<int> _numbersForCondition(String group) {
+    final result = <int>[];
+    if (_conditionTab == 'zodiac') {
+      _zodiacByNumber.forEach((number, zodiac) {
+        if (zodiac == group) result.add(number);
+      });
+    } else {
+      for (var number = 1; number <= 49; number++) {
+        final value = _conditionTab == 'color'
+            ? ballColorName(number.toString())
+            : (number % 2 == 1 ? '单' : '双');
+        if (value == group) result.add(number);
+      }
+    }
+    result.sort();
+    return result;
+  }
+
+  void _toggleConditionGroup(String group) {
+    if (_betType != 'number') return;
+    final numbers = _numbersForCondition(group);
+    if (numbers.isEmpty) return;
+    final allSelected = numbers.every(_selectedNumbers.contains);
+    setState(() {
+      for (final number in numbers) {
+        if (allSelected) {
+          _selectedNumbers.remove(number);
+          _numberStakeControllers.remove(number)?.dispose();
+        } else {
+          _selectedNumbers.add(number);
+        }
+      }
+      _syncNumberStakeControllers();
+      if (!allSelected) {
+        for (final number in numbers) {
+          _numberStakeControllers[number]?.text =
+              _unifiedAmountController.text.trim();
+        }
+      }
+      _clearPending();
+    });
+  }
+
+  void _clearCurrentSelection() {
+    setState(() {
+      if (_betType == 'number') {
+        for (final controller in _numberStakeControllers.values) {
+          controller.dispose();
+        }
+        _numberStakeControllers.clear();
+        _selectedNumbers.clear();
+      } else if (_betType == 'zodiac') {
+        _selectedZodiacs.clear();
+      } else if (_betType == 'color') {
+        _selectedColors.clear();
+      } else if (_betType == 'parity') {
+        _selectedParity.clear();
+      }
+      _clearPending();
+    });
+  }
+
+  List<String> _conditionGroups() {
+    if (_conditionTab == 'zodiac') {
+      return const ['鼠', '牛', '虎', '兔', '龙', '蛇', '马', '羊', '猴', '鸡', '狗', '猪'];
+    }
+    if (_conditionTab == 'color') return const ['红', '蓝', '绿'];
+    return const ['单', '双'];
+  }
+
+  List<Map<String, dynamic>> _filteredRecords() {
+    final keyword = _recordKeywordController.text.trim().toLowerCase();
+    if (keyword.isEmpty) return _manualBets;
+    return _manualBets.where((item) {
+      String value;
+      switch (_recordField) {
+        case 'special':
+          value = item['special_number']?.toString() ?? '';
+          break;
+        case 'zodiac':
+          value = item['special_zodiac']?.toString() ?? '';
+          break;
+        case 'color':
+          value = item['special_color']?.toString() ?? '';
+          break;
+        case 'parity':
+          value = item['special_parity']?.toString() ?? '';
+          break;
+        case 'bettor':
+          value = item['bettor_name']?.toString() ?? '';
+          break;
+        default:
+          value = item['period']?.toString() ?? '';
+      }
+      return value.toLowerCase().contains(keyword);
+    }).toList();
+  }
+
+  ButtonStyle get _rectButtonStyle => OutlinedButton.styleFrom(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+        side: BorderSide(color: Colors.grey.shade300),
+        backgroundColor: Colors.grey.shade50,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      );
+
+  Widget _buildSmallButton(
+    String label,
+    VoidCallback? onPressed, {
+    bool primary = false,
+    IconData? icon,
+  }) {
+    final accent = Colors.blue.shade600;
+    final child = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(
+            icon,
+            size: 15,
+            color: primary ? Colors.white : accent,
+          ),
+          const SizedBox(width: 5),
+        ],
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            color: primary ? Colors.white : Colors.black87,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+    if (primary) {
+      return FilledButton(
+        style: FilledButton.styleFrom(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+          backgroundColor: accent,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        ),
+        onPressed: onPressed,
+        child: child,
+      );
+    }
+    return OutlinedButton(
+      style: _rectButtonStyle,
+      onPressed: onPressed,
+      child: child,
+    );
+  }
+
+  Widget _buildOverlay(Widget child) {
+    return Positioned.fill(
+      child: Container(
+        color: Colors.black45,
+        alignment: Alignment.center,
+        child: SingleChildScrollView(child: Center(child: child)),
+      ),
+    );
+  }
+
+  Widget _buildConditionDialog() {
+    final groups = _conditionGroups();
+    return _buildOverlay(
+      Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                '筛选',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  _buildSmallButton('生肖',
+                      () => setState(() => _conditionTab = 'zodiac'),
+                      primary: _conditionTab == 'zodiac'),
+                  const SizedBox(width: 6),
+                  _buildSmallButton('波色',
+                      () => setState(() => _conditionTab = 'color'),
+                      primary: _conditionTab == 'color'),
+                  const SizedBox(width: 6),
+                  _buildSmallButton('单双',
+                      () => setState(() => _conditionTab = 'parity'),
+                      primary: _conditionTab == 'parity'),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: groups.map((group) {
+                  final numbers = _numbersForCondition(group);
+                  final all = numbers.isNotEmpty &&
+                      numbers.every(_selectedNumbers.contains);
+                  return _buildSmallButton(
+                    '$group · ${numbers.length}个${all ? ' ✓' : ''}',
+                    () => _toggleConditionGroup(group),
+                    primary: all,
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                '点一个分类整批加入；已全选时再点只移出该批。',
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildSmallButton(
+                      '确认',
+                      () => setState(() => _showConditionDialog = false),
+                      primary: true,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildSmallButton('清空', _clearCurrentSelection),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOddsDialog() {
+    return _buildOverlay(
+      Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                '赔率设置',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _numberOddsController,
+                onChanged: (_) => setState(_clearPending),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                  labelText: '号码赔率',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _zodiacOddsController,
+                onChanged: (_) => setState(_clearPending),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                  labelText: '生肖赔率',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _colorOddsController,
+                onChanged: (_) => setState(_clearPending),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                  labelText: '波色赔率',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _parityOddsController,
+                onChanged: (_) => setState(_clearPending),
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                  labelText: '单双赔率',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildSmallButton(
+                      '确定',
+                      () {
+                        _saveOddsPrefs();
+                        setState(() => _showOddsDialog = false);
+                      },
+                      primary: true,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildSmallButton(
+                      '关闭',
+                      () => setState(() => _showOddsDialog = false),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRecordCard(Map<String, dynamic> item) {
+    final status = item['status']?.toString() ?? 'pending';
+    final settled = status == 'settled';
+    final profit = (item['total_profit'] as num?)?.toDouble();
+    final recordId = item['id'];
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.grey.shade300),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${item['created_at']?.toString() ?? ''} · 第${item['period']?.toString() ?? ''}期',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: settled ? Colors.blue.shade50 : Colors.orange.shade50,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  settled ? '已结算' : '待结算',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: settled ? Colors.blue : Colors.orange,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${item['bettor_name']?.toString() ?? '未填写'} · 投注 ${_formatYuan((item['total_stake'] as num?)?.toDouble())}',
+            style: const TextStyle(fontSize: 12),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            '特码 ${item['special_number']?.toString() ?? '-'} · 生肖 ${item['special_zodiac']?.toString() ?? '-'} · 波色 ${item['special_color']?.toString() ?? '-'} · 单双 ${item['special_parity']?.toString() ?? '-'}',
+            style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            settled
+                ? '盈亏 ${profit != null && profit >= 0 ? '+' : ''}${_formatYuan(profit)}'
+                : '盈亏 —',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: settled
+                  ? (profit != null && profit < 0 ? Colors.red : Colors.green)
+                  : Colors.grey,
+            ),
+          ),
+          if (!settled && recordId != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: _buildSmallButton(
+                '结算',
+                () {
+                  final id = int.tryParse(recordId.toString());
+                  if (id != null) _settleRecord(id);
+                },
+                primary: true,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRecordsDialog() {
+    final matched = _filteredRecords();
+    final pages = matched.isEmpty ? 1 : (matched.length / _recordPageSize).ceil();
+    if (_recordPage > pages) _recordPage = pages;
+    final start = (_recordPage - 1) * _recordPageSize;
+    final pageItems = matched.skip(start).take(_recordPageSize).toList();
+    final totalStake = matched.fold<double>(
+      0.0,
+      (sum, item) => sum + ((item['total_stake'] as num?)?.toDouble() ?? 0),
+    );
+    final totalProfit = matched.fold<double>(
+      0.0,
+      (sum, item) => sum + ((item['total_profit'] as num?)?.toDouble() ?? 0),
+    );
+    final height = MediaQuery.of(context).size.height * 0.8;
+
+    return _buildOverlay(
+      Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        child: SizedBox(
+          width: double.maxFinite,
+          height: height > 620 ? 620.0 : height,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        '下注记录',
+                        style:
+                            TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () => setState(() => _showRecordsDialog = false),
+                    ),
+                  ],
+                ),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    '共 ${matched.length} 单 · 总投注 ${_formatYuan(totalStake)} · 累计盈亏 ${totalProfit >= 0 ? '+' : ''}${_formatYuan(totalProfit)}',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    DropdownButton<String>(
+                      value: _recordField,
+                      items: const [
+                        DropdownMenuItem(value: 'period', child: Text('期号')),
+                        DropdownMenuItem(value: 'special', child: Text('特码')),
+                        DropdownMenuItem(value: 'zodiac', child: Text('生肖')),
+                        DropdownMenuItem(value: 'color', child: Text('波色')),
+                        DropdownMenuItem(value: 'parity', child: Text('单双')),
+                        DropdownMenuItem(value: 'bettor', child: Text('下注人')),
+                      ],
+                      onChanged: (value) {
+                        if (value != null) {
+                          setState(() {
+                            _recordField = value;
+                            _recordPage = 1;
+                          });
+                        }
+                      },
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: TextField(
+                        controller: _recordKeywordController,
+                        onSubmitted: (_) {
+                          setState(() => _recordPage = 1);
+                        },
+                        decoration: const InputDecoration(
+                          hintText: '关键词',
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    _buildSmallButton(
+                      '搜索',
+                      () => setState(() => _recordPage = 1),
+                      primary: true,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () {
+                      _recordKeywordController.clear();
+                      setState(() {
+                        _recordField = 'period';
+                        _recordPage = 1;
+                      });
+                    },
+                    child: const Text('重置', style: TextStyle(fontSize: 12)),
+                  ),
+                ),
+                Expanded(
+                  child: pageItems.isEmpty
+                      ? const Center(
+                          child: Text('没有匹配的记录',
+                              style: TextStyle(color: Colors.grey)))
+                      : ListView.separated(
+                          itemCount: pageItems.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 8),
+                          itemBuilder: (context, index) =>
+                              _buildRecordCard(pageItems[index]),
+                        ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _buildSmallButton(
+                      '上一页',
+                      _recordPage > 1
+                          ? () => setState(() => _recordPage--)
+                          : null,
+                    ),
+                    const SizedBox(width: 12),
+                    Text('$_recordPage / $pages',
+                        style: const TextStyle(fontSize: 12)),
+                    const SizedBox(width: 12),
+                    _buildSmallButton(
+                      '下一页',
+                      _recordPage < pages
+                          ? () => setState(() => _recordPage++)
+                          : null,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                _buildSmallButton(
+                  '关闭',
+                  () => setState(() => _showRecordsDialog = false),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSheetSelectionChips() {
+    final labels = switch (_betType) {
+      'number' =>
+        _selectedNumbers.map((n) => n.toString().padLeft(2, '0')).toList(),
+      'zodiac' => _selectedZodiacs.toList(),
+      'color' => _selectedColors.toList(),
+      _ => _selectedParity.toList(),
+    };
+    labels.sort();
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 4),
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: labels.map((label) {
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: Colors.blue.shade50,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.blue.shade200),
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Colors.blue.shade700,
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildBetPanel() {
+    final total = _currentTotalStake();
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.blue.shade100),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.08),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  '确认下注',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                ),
+              ),
+              Text(
+                '已选 $_selectedCount 个 · 共 ${total.toStringAsFixed(0)} 元',
+                style: const TextStyle(fontSize: 12, color: Color(0xFF4B5563)),
+              ),
+            ],
+          ),
+          if (_selectedCount > 0) _buildSheetSelectionChips(),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 6,
+            children: ['10', '20', '50', '100'].map((amount) {
+              final on = _unifiedAmountController.text.trim() == amount;
+              return _buildSmallButton(
+                amount,
+                () {
+                  _unifiedAmountController.text = amount;
+                  _applyUnifiedAmount(amount);
+                },
+                primary: on,
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _unifiedAmountController,
+            onChanged: (value) => _applyUnifiedAmount(value),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(
+              labelText: '统一金额（元 / 项）',
+              isDense: true,
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _bettorController,
+            onChanged: (_) => setState(_clearPending),
+            decoration: const InputDecoration(
+              labelText: '下注人（选填）',
+              isDense: true,
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 10),
+          ElevatedButton(
+            onPressed: _settling ? null : _submitBet,
+            child: Text('提交下注 · 共 ${total.toStringAsFixed(0)} 元'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeader() {
+    final draw = _latestDraw;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            _buildRegionButton('macau', '澳门'),
+            const SizedBox(width: 10),
+            _buildRegionButton('hk', '香港'),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              flex: 3,
+              child: TextField(
+                controller: _periodController,
+                onChanged: (_) => setState(_clearPending),
+                decoration: InputDecoration(
+                  labelText: '期号（默认下一期）',
+                  hintText: _nextPeriod,
+                  border: const OutlineInputBorder(),
+                  suffixIcon: IconButton(
+                    onPressed: () => _loadLatestDraw(),
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              flex: 2,
+              child: Text(
+                draw == null
+                    ? '上期开奖 --'
+                    : '上期开奖 ${draw.specialNumber}'
+                        ' ${draw.specialZodiac.isNotEmpty ? draw.specialZodiac : '-'}'
+                        ' ${ballColorName(draw.specialNumber)}'
+                        ' ${(int.tryParse(draw.specialNumber) ?? 0) % 2 == 0 ? '双' : '单'}',
+                style: const TextStyle(
+                  color: Color(0xFF4B5563),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildOptionGrid() {
+    final options = <String>[];
+    final Set<String> selected;
+    if (_betType == 'zodiac') {
+      options.addAll(const ['鼠', '牛', '虎', '兔', '龙', '蛇', '马', '羊', '猴', '鸡', '狗', '猪']);
+      selected = _selectedZodiacs;
+    } else if (_betType == 'color') {
+      options.addAll(const ['红', '蓝', '绿']);
+      selected = _selectedColors;
+    } else {
+      options.addAll(const ['单', '双']);
+      selected = _selectedParity;
+    }
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: options.map((option) {
+        final on = selected.contains(option);
+        return SizedBox(
+          width: 88,
+          child: _buildSmallButton(
+            option,
+            () {
+              setState(() {
+                if (on) {
+                  selected.remove(option);
+                } else {
+                  selected.add(option);
+                }
+                _clearPending();
+              });
+            },
+            primary: on,
+          ),
+        );
+      }).toList(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final activationValid = _activationValid;
@@ -2705,621 +3518,118 @@ class _ManualPickScreenState extends State<ManualPickScreen> {
       appBar: AppBar(title: const Text('模拟选号')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: _loadLatestDraw,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
+          : SafeArea(
+              child: Stack(
                 children: [
-                  if (!activationValid) ...[
-                    Card(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.lock, color: Colors.orange),
-                            const SizedBox(width: 8),
-                            const Expanded(
-                              child: Text(
-                                '账号未激活或已过期，请先激活后使用模拟选号功能。',
-                                style: TextStyle(color: Colors.orange),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: _promptActivation,
-                              child: const Text('去激活'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  Row(
-                    children: [
-                      _buildRegionButton('macau', '澳门'),
-                      const SizedBox(width: 10),
-                      _buildRegionButton('hk', '香港'),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _periodController,
-                          onChanged: (_) => setState(_clearPending),
-                          decoration: InputDecoration(
-                            labelText: '期号（默认下一期）',
-                            hintText: _nextPeriod,
-                            border: const OutlineInputBorder(),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      IconButton(
-                        onPressed: () => _loadLatestDraw(),
-                        icon: const Icon(Icons.refresh),
-                      ),
-                    ],
-                  ),
-                  if (_latestDraw != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        '最新期号：${_latestDraw!.id}  开奖：${_latestDraw!.specialNumber}'
-                        '  生肖：${_latestDraw!.specialZodiac.isNotEmpty ? _latestDraw!.specialZodiac : '-'}'
-                        '  波色：${ballColorName(_latestDraw!.specialNumber)}'
-                        '  单双：${(int.tryParse(_latestDraw!.specialNumber) ?? 0) % 2 == 0 ? '双' : '单'}',
-                        style: TextStyle(color: Colors.grey.shade600),
-                      ),
-                    ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    '下注类型',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      _buildBetTypeButton('number', '号码'),
-                      const SizedBox(width: 8),
-                      _buildBetTypeButton('zodiac', '生肖'),
-                      const SizedBox(width: 8),
-                      _buildBetTypeButton('color', '波色'),
-                      const SizedBox(width: 8),
-                      _buildBetTypeButton('parity', '单双'),
-                    ],
-                  ),
-                  if (_betType == 'number') ...[
-                    const SizedBox(height: 16),
-                    const Text(
-                      '选择号码（视为特码）',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-                    _buildNumberGrid(),
-                  ],
-                  if (_betType == 'zodiac') ...[
-                    const SizedBox(height: 16),
-                    const Text(
-                      '生肖下注',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        const columns = 6;
-                        const spacing = 8.0;
-                        final itemWidth =
-                            (constraints.maxWidth - spacing * (columns - 1)) /
-                                columns;
-                        return Wrap(
-                          spacing: spacing,
-                          runSpacing: spacing,
-                          children: _zodiacOptions.map((zodiac) {
-                            final selected = _selectedZodiacs.contains(zodiac);
-                            return SizedBox(
-                              width: itemWidth,
-                              child: FilterChip(
-                                label: Center(child: Text(zodiac)),
-                                selected: selected,
-                                showCheckmark: false,
-                                padding: EdgeInsets.zero,
-                                onSelected: (_) {
-                                  setState(() {
-                                    if (selected) {
-                                      _selectedZodiacs.remove(zodiac);
-                                    } else {
-                                      _selectedZodiacs.add(zodiac);
-                                    }
-                                    _clearPending();
-                                  });
-                                },
-                              ),
-                            );
-                          }).toList(),
-                        );
-                      },
-                    ),
-                  ],
-                  if (_betType == 'color') ...[
-                    const SizedBox(height: 16),
-                    const Text(
-                      '波色下注',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        const columns = 3;
-                        const spacing = 8.0;
-                        final itemWidth =
-                            (constraints.maxWidth - spacing * (columns - 1)) /
-                                columns;
-                        return Wrap(
-                          spacing: spacing,
-                          runSpacing: spacing,
-                          children: _colorOptions.map((color) {
-                            final selected = _selectedColors.contains(color);
-                            final chipColor = color == '红'
-                                ? const Color(0xFFE54B4B)
-                                : color == '蓝'
-                                    ? const Color(0xFF2D6CDF)
-                                    : const Color(0xFF36B37E);
-                            return SizedBox(
-                              width: itemWidth,
-                              child: FilterChip(
-                                label: Center(child: Text(color)),
-                                selected: selected,
-                                showCheckmark: false,
-                                selectedColor: chipColor.withOpacity(0.15),
-                                padding: EdgeInsets.zero,
-                                onSelected: (_) {
-                                  setState(() {
-                                    if (selected) {
-                                      _selectedColors.remove(color);
-                                    } else {
-                                      _selectedColors.add(color);
-                                    }
-                                    _clearPending();
-                                  });
-                                },
-                              ),
-                            );
-                          }).toList(),
-                        );
-                      },
-                    ),
-                  ],
-                  if (_betType == 'parity') ...[
-                    const SizedBox(height: 16),
-                    const Text(
-                      '单双下注',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        const columns = 2;
-                        const spacing = 8.0;
-                        final itemWidth =
-                            (constraints.maxWidth - spacing * (columns - 1)) /
-                                columns;
-                        return Wrap(
-                          spacing: spacing,
-                          runSpacing: spacing,
-                          children: _parityOptions.map((parity) {
-                            final selected = _selectedParity.contains(parity);
-                            return SizedBox(
-                              width: itemWidth,
-                              child: FilterChip(
-                                label: Center(child: Text(parity)),
-                                selected: selected,
-                                showCheckmark: false,
-                                padding: EdgeInsets.zero,
-                                onSelected: (_) {
-                                  setState(() {
-                                    if (selected) {
-                                      _selectedParity.remove(parity);
-                                    } else {
-                                      _selectedParity.add(parity);
-                                    }
-                                    _clearPending();
-                                  });
-                                },
-                              ),
-                            );
-                          }).toList(),
-                        );
-                      },
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  const Text(
-                    '赔率与金额',
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  if (_betType == 'number') ...[
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  RefreshIndicator(
+                    onRefresh: _loadLatestDraw,
+                    child: ListView(
+                      padding: const EdgeInsets.all(16),
                       children: [
-                        const Text(
-                          '号码下注金额',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 8),
-                        if (_selectedNumbers.isEmpty)
-                          Text(
-                            '请选择号码后设置金额',
-                            style: TextStyle(color: Colors.grey.shade600),
-                          )
-                        else
-                          Column(
-                            children: (() {
-                              final numbers = _selectedNumbers.toList()..sort();
-                              return numbers.map((number) {
-                                final controller =
-                                    _numberStakeControllers[number] ??
-                                        TextEditingController(text: '');
-                                _numberStakeControllers[number] = controller;
-                                return Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  child: Row(
-                                    children: [
-                                      _Ball(
-                                        number: number.toString(),
-                                        color: ballColor(number.toString()),
-                                        size: 26,
-                                        fontSize: 11,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: TextField(
-                                          controller: controller,
-                                          onChanged: (_) => setState(_clearPending),
-                                          keyboardType:
-                                              const TextInputType.numberWithOptions(
-                                                decimal: true,
-                                              ),
-                                          decoration: const InputDecoration(
-                                            labelText: '金额',
-                                            border: OutlineInputBorder(),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              }).toList();
-                            })(),
-                          ),
-                        const SizedBox(height: 12),
-                        _buildOddsAndBettorRow(
-                          _numberOddsController,
-                          '号码赔率',
-                        ),
-                      ],
-                    ),
-                  ],
-                  if (_betType == 'zodiac') ...[
-                    TextField(
-                      controller: _stakeCommonController,
-                      onChanged: (_) => setState(_clearPending),
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
-                        labelText: '下注金额',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    _buildOddsAndBettorRow(
-                      _zodiacOddsController,
-                      '生肖赔率',
-                    ),
-                  ],
-                  if (_betType == 'color') ...[
-                    TextField(
-                      controller: _stakeCommonController,
-                      onChanged: (_) => setState(_clearPending),
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
-                        labelText: '下注金额',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    _buildOddsAndBettorRow(
-                      _colorOddsController,
-                      '波色赔率',
-                    ),
-                  ],
-                  if (_betType == 'parity') ...[
-                    TextField(
-                      controller: _stakeCommonController,
-                      onChanged: (_) => setState(_clearPending),
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      decoration: const InputDecoration(
-                        labelText: '下注金额',
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    _buildOddsAndBettorRow(
-                      _parityOddsController,
-                      '单双赔率',
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  Builder(builder: (context) {
-                    final stakeSpecial =
-                        double.tryParse(_stakeSpecialController.text.trim()) ?? 0;
-                    final stakeCommon =
-                        double.tryParse(_stakeCommonController.text.trim()) ?? 0;
-                    final oddsNumber =
-                        double.tryParse(_numberOddsController.text.trim()) ?? 0;
-                    final oddsZodiac =
-                        double.tryParse(_zodiacOddsController.text.trim()) ?? 0;
-                    final oddsColor =
-                        double.tryParse(_colorOddsController.text.trim()) ?? 0;
-                    final oddsParity =
-                        double.tryParse(_parityOddsController.text.trim()) ?? 0;
-
-                    double win = 0;
-                    double lose = 0;
-                    if (_betType == 'number') {
-                      final numberStakes = _collectNumberStakes();
-                      final totalNumberStake =
-                          numberStakes.values.fold(0.0, (sum, value) => sum + value);
-                      final maxStake = numberStakes.isEmpty
-                          ? 0
-                          : numberStakes.values.reduce(
-                              (value, element) => value > element ? value : element);
-                      win = maxStake * oddsNumber - totalNumberStake;
-                      lose = -totalNumberStake;
-                    } else if (_betType == 'zodiac') {
-                      win = stakeCommon * oddsZodiac - stakeCommon;
-                      lose = -stakeCommon;
-                    } else if (_betType == 'color') {
-                      win = stakeCommon * oddsColor - stakeCommon;
-                      lose = -stakeCommon;
-                    } else if (_betType == 'parity') {
-                      win = stakeCommon * oddsParity - stakeCommon;
-                      lose = -stakeCommon;
-                    }
-
-                    return Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x12000000),
-                            blurRadius: 6,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            '预估盈亏',
-                            style: TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(height: 6),
-                          Text('命中：${_formatYuan(win)}'),
-                          Text('未中：${_formatYuan(lose)}'),
-                        ],
-                      ),
-                    );
-                  }),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: _settling
-                              ? null
-                              : activationValid
-                                  ? _submitBet
-                                  : _promptActivation,
-                          child: const Text('提交下注'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (_statusMessage != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Text(
-                        _statusMessage!,
-                        style: TextStyle(color: Colors.red.shade400),
-                      ),
-                    ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      const Expanded(
-                        child: Text(
-                          '已提交下注',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: _loadingBets ? null : _loadManualBets,
-                        icon: const Icon(Icons.refresh),
-                      ),
-                    ],
-                  ),
-                  if (_loadingBets)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12),
-                      child: Center(child: CircularProgressIndicator()),
-                    )
-                  else if (_manualBets.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      child: Text(
-                        '暂无记录',
-                        style: TextStyle(color: Colors.grey.shade600),
-                      ),
-                    )
-                  else
-                    Builder(
-                      builder: (context) {
-                        final grouped =
-                            <String, List<Map<String, dynamic>>>{};
-                        final orderedPeriods = <String>[];
-                        for (final item in _manualBets) {
-                          final period = item['period']?.toString() ?? '';
-                          if (!grouped.containsKey(period)) {
-                            grouped[period] = [];
-                            orderedPeriods.add(period);
-                          }
-                          grouped[period]!.add(item);
-                        }
-
-                        final visiblePeriods = _showAllManualBetPeriods
-                            ? orderedPeriods
-                            : orderedPeriods.take(2).toList();
-
-                        return Column(
-                          children: [
-                            ...visiblePeriods.map((period) {
-                              final items = grouped[period] ?? [];
-                              return Container(
-                                margin: const EdgeInsets.only(bottom: 12),
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF7FAF9),
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: const Color(0xFFE2E8F0),
-                                  ),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            '期号：$period',
-                                            style: const TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ),
-                                        Text(
-                                          '共${items.length}条',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: Colors.grey.shade600,
-                                          ),
-                                        ),
-                                      ],
+                        if (!activationValid) ...[
+                          Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.lock, color: Colors.orange),
+                                  const SizedBox(width: 8),
+                                  const Expanded(
+                                    child: Text(
+                                      '账号未激活或已过期，请先激活后使用模拟选号功能。',
+                                      style: TextStyle(color: Colors.orange),
                                     ),
-                                    const SizedBox(height: 8),
-                                    Column(
-                                      children: items
-                                          .map(_buildManualBetItem)
-                                          .toList(),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }).toList(),
-                            if (!_showAllManualBetPeriods &&
-                                orderedPeriods.length > 2)
-                              TextButton(
-                                onPressed: () {
-                                  setState(() {
-                                    _showAllManualBetPeriods = true;
-                                  });
-                                },
-                                child: const Text('显示更多'),
-                              ),
-                            if (_showAllManualBetPeriods &&
-                                orderedPeriods.length > 2)
-                              TextButton(
-                                onPressed: () {
-                                  setState(() {
-                                    _showAllManualBetPeriods = false;
-                                  });
-                                },
-                                child: const Text('收起'),
-                              ),
-                          ],
-                        );
-                      },
-                    ),
-                  if (_outcomes.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    const Text(
-                      '结算结果',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-                    ..._outcomes.map(
-                      (item) => Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x12000000),
-                              blurRadius: 6,
-                              offset: Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '${item.label} 赔率 ${item.odds.toStringAsFixed(0)}',
-                                style: const TextStyle(fontWeight: FontWeight.w600),
+                                  ),
+                                  TextButton(
+                                    onPressed: _promptActivation,
+                                    child: const Text('去激活'),
+                                  ),
+                                ],
                               ),
                             ),
-                            Text(
-                              item.win ? '中奖' : '未中',
-                              style: TextStyle(
-                                color: item.win ? const Color(0xFF2563EB) : Colors.redAccent,
-                                fontWeight: FontWeight.w600,
-                              ),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        _buildHeader(),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            const Text(
+                              '下注类型',
+                              style: TextStyle(fontWeight: FontWeight.bold),
                             ),
                             const SizedBox(width: 12),
-                            Text(
-                              _formatYuan(item.profit),
-                              style: TextStyle(
-                                color: item.profit >= 0
-                                    ? const Color(0xFF2563EB)
-                                    : Colors.redAccent,
-                                fontWeight: FontWeight.w600,
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  _buildBetTypeButton('number', '号码'),
+                                  const SizedBox(width: 8),
+                                  _buildBetTypeButton('zodiac', '生肖'),
+                                  const SizedBox(width: 8),
+                                  _buildBetTypeButton('color', '波色'),
+                                  const SizedBox(width: 8),
+                                  _buildBetTypeButton('parity', '单双'),
+                                ],
                               ),
                             ),
                           ],
                         ),
-                      ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            if (_betType == 'number')
+                              _buildSmallButton(
+                                '筛选',
+                                () {
+                                  _loadZodiacMapping();
+                                  setState(() => _showConditionDialog = true);
+                                },
+                                primary: true,
+                                icon: Icons.filter_alt_outlined,
+                              ),
+                            _buildSmallButton(
+                              '清空',
+                              _clearCurrentSelection,
+                              icon: Icons.delete_sweep_outlined,
+                            ),
+                            _buildSmallButton(
+                              '赔率设置',
+                              () => setState(() => _showOddsDialog = true),
+                              icon: Icons.tune,
+                            ),
+                            _buildSmallButton(
+                              '记录',
+                              () => setState(() => _showRecordsDialog = true),
+                              icon: Icons.receipt_long_outlined,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        if (_betType == 'number')
+                          _buildNumberGrid()
+                        else
+                          _buildOptionGrid(),
+                        // 确认下注面板始终紧跟在号码/选项下方，不遮挡选号区
+                        if (_hasSelection()) _buildBetPanel(),
+                        if (_statusMessage != null)
+                          Card(
+                            color: Colors.orange.shade50,
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Text(
+                                _statusMessage!,
+                                style: const TextStyle(color: Colors.orange),
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    _buildBetSummaryWrap(
-                      stake: _totalStake,
-                      profit: _totalProfit,
-                    ),
-                  ],
-                  const SizedBox(height: 24),
+                  ),
+                  if (_showConditionDialog) _buildConditionDialog(),
+                  if (_showOddsDialog) _buildOddsDialog(),
+                  if (_showRecordsDialog) _buildRecordsDialog(),
                 ],
               ),
             ),
@@ -4195,7 +4505,6 @@ class _PredictScreenState extends State<PredictScreen> {
   bool _loadingRecords = false;
   List<PredictionItem> _predictionRecords = [];
   List<Map<String, dynamic>> _regionSummaries = [];
-  bool _showAllPredictionPeriods = false;
   final Map<int, List<String>> _recordNormalZodiacs = {};
   final Map<int, String> _recordSpecialZodiacs = {};
 
@@ -4212,13 +4521,18 @@ class _PredictScreenState extends State<PredictScreen> {
     'trend': '走势',
   };
 
-  // 五码五肖仅澳门地区展示，排在“综合”之后。
+  // 五码五肖仅澳门地区展示；与“机器学习”互换位置：五码五肖排最前，机器学习排到“综合”之后。
   List<MapEntry<String, String>> get _strategyChipEntries {
     final entries = <MapEntry<String, String>>[];
+    final showFiveZodiac = _region == 'macau';
+    if (showFiveZodiac) {
+      entries.add(const MapEntry(_macauFiveZodiacKey, '五码五肖'));
+    }
     for (final entry in _strategyLabels.entries) {
+      if (showFiveZodiac && entry.key == 'ml') continue;
       entries.add(entry);
-      if (entry.key == 'hybrid' && _region == 'macau') {
-        entries.add(const MapEntry(_macauFiveZodiacKey, '五码五肖'));
+      if (entry.key == 'hybrid' && showFiveZodiac) {
+        entries.add(MapEntry('ml', _strategyLabels['ml'] ?? '机器学习'));
       }
     }
     return entries;
@@ -5583,12 +5897,223 @@ class _PredictScreenState extends State<PredictScreen> {
     );
   }
 
+  Widget _buildPredictionPeriodGroup(
+    String periodKey,
+    Map<String, List<PredictionItem>> grouped,
+    Map<String, String> displayPeriods,
+  ) {
+    final items = grouped[periodKey] ?? [];
+    final period = displayPeriods[periodKey] ?? periodKey;
+    final firstItem = items.isNotEmpty ? items.first : null;
+    final actualSpecialNumber = firstItem?.actualSpecialNumber ?? '';
+    final actualSpecialZodiac = firstItem?.actualSpecialZodiac ?? '';
+    final periodHit = items.any((item) => item.result == 'special_hit');
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: periodHit
+              ? const [
+                  Color(0xFFFFFBF2),
+                  Color(0xFFFFF1F2),
+                ]
+              : const [
+                  Color(0xFFF9FCFF),
+                  Color(0xFFF5FAF8),
+                ],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: periodHit
+              ? const Color(0xFFFFC2D1)
+              : const Color(0xFFE2E8F0),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: periodHit
+                ? const Color(0x24E11D48)
+                : const Color(0x12000000),
+            blurRadius: periodHit ? 14 : 10,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildPredictionPeriodHeader(
+            period: period,
+            actualSpecialNumber: actualSpecialNumber,
+            actualSpecialZodiac: actualSpecialZodiac,
+            hit: periodHit,
+          ),
+          const SizedBox(height: 8),
+          if (_showNormalNumbers)
+            Column(
+              children: items.map(_buildPredictionRecordItem).toList(),
+            )
+          else
+            LayoutBuilder(
+              builder: (context, constraints) {
+                const spacing = 8.0;
+                final cardWidth =
+                    (constraints.maxWidth - spacing * 2) / 3;
+                return Align(
+                  alignment: Alignment.centerLeft,
+                  child: Wrap(
+                    spacing: spacing,
+                    runSpacing: spacing,
+                    children: items
+                        .map(
+                          (item) => _buildPredictionRecordItem(
+                            item,
+                            inlineSpecialOnly: true,
+                            forcedWidth: cardWidth,
+                          ),
+                        )
+                        .toList(),
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _openPredictionRecordsDialog() {
+    int page = 1;
+    const perPage = 2;
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final grouped = <String, List<PredictionItem>>{};
+            final orderedPeriods = <String>[];
+            final displayPeriods = <String, String>{};
+            for (final item in _predictionRecords) {
+              final groupKey = '${item.region}:${item.period}';
+              if (!grouped.containsKey(groupKey)) {
+                grouped[groupKey] = [];
+                orderedPeriods.add(groupKey);
+                displayPeriods[groupKey] = item.period;
+              }
+              grouped[groupKey]!.add(item);
+            }
+            for (final entry in grouped.entries) {
+              entry.value.sort((a, b) {
+                final aNum = int.tryParse(a.specialNumber) ?? 999;
+                final bNum = int.tryParse(b.specialNumber) ?? 999;
+                return aNum.compareTo(bNum);
+              });
+            }
+            final totalPages =
+                (orderedPeriods.length + perPage - 1) ~/ perPage;
+            if (page > totalPages) page = totalPages;
+            if (page < 1) page = 1;
+            final start = (page - 1) * perPage;
+            final end = (start + perPage) < orderedPeriods.length
+                ? (start + perPage)
+                : orderedPeriods.length;
+            final slice =
+                orderedPeriods.sublist(start, end);
+
+            return Dialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Container(
+                width: 360,
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            '预测记录',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => Navigator.of(dialogContext).pop(),
+                          icon: const Icon(Icons.close, size: 20),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Flexible(
+                      child: orderedPeriods.isEmpty
+                          ? const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 24),
+                              child: Center(child: Text('暂无预测记录')),
+                            )
+                          : SingleChildScrollView(
+                              child: Column(
+                                children: slice
+                                    .map(
+                                      (periodKey) =>
+                                          _buildPredictionPeriodGroup(
+                                        periodKey,
+                                        grouped,
+                                        displayPeriods,
+                                      ),
+                                    )
+                                    .toList(),
+                              ),
+                            ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        OutlinedButton(
+                          onPressed: page > 1
+                              ? () => setDialogState(() => page -= 1)
+                              : null,
+                          child: const Text('上一页'),
+                        ),
+                        Text(
+                          '第 $page / $totalPages 页 · 共 ${orderedPeriods.length} 期',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade600,
+                          ),
+                        ),
+                        OutlinedButton(
+                          onPressed: page < totalPages
+                              ? () => setDialogState(() => page += 1)
+                              : null,
+                          child: const Text('下一页'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   Future<void> _loadPredictionRecords() async {
     setState(() => _loadingRecords = true);
     try {
       final res = await ApiClient.instance.predictions(
         page: 1,
-        pageSize: 24,
+        pageSize: 60,
         region: _region,
         includeZodiacs: true,
         includeSummaries: false,
@@ -5602,7 +6127,6 @@ class _PredictScreenState extends State<PredictScreen> {
       if (!mounted) return;
       setState(() {
         _predictionRecords = items;
-        _showAllPredictionPeriods = false;
         for (final item in items) {
           if (item.normalZodiacs.isNotEmpty) {
             _recordNormalZodiacs[item.id] = item.normalZodiacs;
@@ -6287,119 +6811,22 @@ class _PredictScreenState extends State<PredictScreen> {
                     });
                   }
 
-                  final visiblePeriods = _showAllPredictionPeriods
-                      ? orderedPeriods
-                      : orderedPeriods.take(3).toList();
+                  final visiblePeriods = orderedPeriods.take(1).toList();
 
                   return Column(
                     children: [
                       ...visiblePeriods.map((periodKey) {
-                        final items = grouped[periodKey] ?? [];
-                        final period = displayPeriods[periodKey] ?? periodKey;
-                        final firstItem =
-                            items.isNotEmpty ? items.first : null;
-                        final actualSpecialNumber =
-                            firstItem?.actualSpecialNumber ?? '';
-                        final actualSpecialZodiac =
-                            firstItem?.actualSpecialZodiac ?? '';
-                        final periodHit =
-                            items.any((item) => item.result == 'special_hit');
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: periodHit
-                                  ? const [
-                                      Color(0xFFFFFBF2),
-                                      Color(0xFFFFF1F2),
-                                    ]
-                                  : const [
-                                      Color(0xFFF9FCFF),
-                                      Color(0xFFF5FAF8),
-                                    ],
-                            ),
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(
-                              color: periodHit
-                                  ? const Color(0xFFFFC2D1)
-                                  : const Color(0xFFE2E8F0),
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: periodHit
-                                    ? const Color(0x24E11D48)
-                                    : const Color(0x12000000),
-                                blurRadius: periodHit ? 14 : 10,
-                                offset: Offset(0, 5),
-                              ),
-                            ],
-                            ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildPredictionPeriodHeader(
-                                period: period,
-                                actualSpecialNumber: actualSpecialNumber,
-                                actualSpecialZodiac: actualSpecialZodiac,
-                                hit: periodHit,
-                              ),
-                              const SizedBox(height: 8),
-                              if (_showNormalNumbers)
-                                Column(
-                                  children: items
-                                      .map(_buildPredictionRecordItem)
-                                      .toList(),
-                                )
-                              else
-                                LayoutBuilder(
-                                  builder: (context, constraints) {
-                                    const spacing = 8.0;
-                                    final cardWidth =
-                                        (constraints.maxWidth - spacing * 2) / 3;
-                                    return Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: Wrap(
-                                        spacing: spacing,
-                                        runSpacing: spacing,
-                                        children: items
-                                            .map(
-                                              (item) => _buildPredictionRecordItem(
-                                                item,
-                                                inlineSpecialOnly: true,
-                                                forcedWidth: cardWidth,
-                                              ),
-                                            )
-                                            .toList(),
-                                      ),
-                                    );
-                                  },
-                                ),
-                            ],
-                          ),
+                        return _buildPredictionPeriodGroup(
+                          periodKey,
+                          grouped,
+                          displayPeriods,
                         );
                       }).toList(),
-                      if (!_showAllPredictionPeriods &&
-                          orderedPeriods.length > 3)
-                        TextButton(
-                          onPressed: () {
-                            setState(() {
-                              _showAllPredictionPeriods = true;
-                            });
-                          },
-                          child: const Text('显示更多'),
-                        ),
-                      if (_showAllPredictionPeriods &&
-                          orderedPeriods.length > 3)
-                        TextButton(
-                          onPressed: () {
-                            setState(() {
-                              _showAllPredictionPeriods = false;
-                            });
-                          },
-                          child: const Text('收起'),
+                      if (orderedPeriods.length > 1)
+                        OutlinedButton.icon(
+                          onPressed: _openPredictionRecordsDialog,
+                          icon: const Icon(Icons.unfold_more, size: 16),
+                          label: const Text('查看更多'),
                         ),
                     ],
                   );
