@@ -903,6 +903,73 @@ def _safe_system_config(key, default=""):
         return default
 
 
+# --- 安卓APP下载地址：默认自动取 GitHub 最新版本安装包 ---
+# 配置项 android_app_download_url 留空时自动获取；填写自定义地址则直接覆盖。
+DEFAULT_ANDROID_APP_URL = "https://github.com/e5sub/mark-six/releases"
+_ANDROID_RELEASE_API = "https://api.github.com/repos/e5sub/mark-six/releases/latest"
+_ANDROID_URL_CACHE_TTL = 3600   # 成功缓存 1 小时（GitHub API 有速率限制）
+_ANDROID_URL_FAILURE_TTL = 300  # 失败短暂缓存 5 分钟，避免反复请求拖慢页面
+_android_url_cache = {"url": "", "expires_at": 0.0}
+_android_url_lock = threading.Lock()
+
+
+def _fetch_latest_android_apk_url():
+    """从 GitHub Releases API 读取最新版本 .apk 的下载地址。"""
+    resp = requests.get(
+        _ANDROID_RELEASE_API,
+        timeout=(3, 5),
+        headers={
+            "Accept": "application/vnd.github+json",
+            "User-Agent": "mark-six-app-download-qr",
+        },
+    )
+    resp.raise_for_status()
+    payload = resp.json()
+    if not isinstance(payload, dict):
+        return ""
+    for asset in (payload.get("assets") or []):
+        if not isinstance(asset, dict):
+            continue
+        name = str(asset.get("name") or "").lower()
+        url = str(asset.get("browser_download_url") or "").strip()
+        if name.endswith(".apk") and url.startswith("https://"):
+            return url
+    # 没有 apk 资产时退回该 release 页面（仍是有效的下载地址入口）
+    html_url = str(payload.get("html_url") or "").strip()
+    return html_url if html_url.startswith("https://") else ""
+
+
+def get_android_app_download_url():
+    """首页二维码指向的地址：自定义配置优先，否则自动取最新版本（带缓存）。"""
+    configured = str(_safe_system_config("android_app_download_url", "") or "").strip()
+    if configured:
+        # 仅放行 http/https，避免管理员误填 javascript: 等危险协议被拼进页面 href。
+        if configured.lower().startswith(("http://", "https://")):
+            return configured
+        return DEFAULT_ANDROID_APP_URL
+
+    now = time.time()
+    if _android_url_cache["url"] and now < _android_url_cache["expires_at"]:
+        return _android_url_cache["url"]
+
+    with _android_url_lock:
+        now = time.time()
+        if _android_url_cache["url"] and now < _android_url_cache["expires_at"]:
+            return _android_url_cache["url"]
+        ttl = _ANDROID_URL_CACHE_TTL
+        resolved = ""
+        try:
+            resolved = _fetch_latest_android_apk_url()
+        except Exception as e:
+            print(f"[android-app-url] 获取最新版本失败: {e}")
+        if not resolved:
+            resolved = DEFAULT_ANDROID_APP_URL
+            ttl = _ANDROID_URL_FAILURE_TTL
+        _android_url_cache["url"] = resolved
+        _android_url_cache["expires_at"] = now + ttl
+        return resolved
+
+
 # Google AdSense 发布商 ID 形如 ca-pub-1234567890123456。
 # 只放行合法格式，避免配置值被拼进脚本 URL 时夹带其他内容。
 _ADSENSE_CLIENT_RE = re.compile(r"^ca-pub-\d{4,}$")
@@ -961,6 +1028,7 @@ def inject_system_settings():
         "system_description": system_description,
         "seo_title": seo_title,
         "seo_description": seo_description,
+        "android_app_download_url": get_android_app_download_url(),
         "adsense_enabled": _adsense_enabled(),
         "adsense_client_id": _adsense_client_id(),
     }
@@ -2415,7 +2483,7 @@ def get_ai_config():
     return {
         'api_key': SystemConfig.get_config('ai_api_key', '你的_AI_API_KEY'),
         'api_url': SystemConfig.get_config('ai_api_url', 'https://api.deepseek.com/v1/chat/completions'),
-        'model': SystemConfig.get_config('ai_model', 'gemini-2.0-flash')
+        'model': SystemConfig.get_config('ai_model', 'deepseek-chat')
     }
 # 澳门数据API
 # 原始API可能不可访问，使用备用API
@@ -12391,30 +12459,68 @@ def _iter_ai_stream(ai_config, prompt, temperature=0.8):
         raise RuntimeError(f"AI API 流式响应读取失败: {e}")
 
 # --- Flask 路由 ---
-@app.route('/')
-def index():
+def _render_home(stats_view=False):
+    """渲染首页框架：开奖记录与数据统计共用同一套登录校验与布局。"""
     # 检查用户登录状态，如果未登录则重定向到登录页面
     if 'user_id' not in session:
         return redirect(url_for('auth.login'))
-    
+
     # 检查用户是否激活，如果未激活则显示提示
     user = User.query.get(session['user_id'])
     if not user:
         session.clear()
         flash('登录状态已失效，请重新登录。', 'warning')
         return redirect(url_for('auth.login'))
-    
+
     # 检查激活状态是否过期
     if user and user.is_activation_expired():
         user.is_active = False
         db.session.commit()
         session['is_active'] = False
         flash('您的账号激活已过期，请使用新的激活码重新激活。', 'warning')
-    
+
     if not user.is_active:
         flash('您的账号尚未激活，部分功能受限。请先激活账号。', 'warning')
-    
-    return render_template('index.html', user=user, show_normal_numbers=bool(user.show_normal_numbers))
+
+    context = {
+        "user": user,
+        "show_normal_numbers": bool(user.show_normal_numbers),
+        "stats_view": stats_view,
+    }
+
+    if stats_view:
+        # 历年开奖数据统计（与个人中心原统计口径一致）
+        from user import _available_lunar_stat_years, _lunar_year_special_stats, get_number_color
+
+        requested_lunar_year = request.args.get('lunar_year', type=int)
+        available_lunar_years = _available_lunar_stat_years()
+        from models import ZodiacSetting as _ZodiacSetting
+        current_lunar_year = _ZodiacSetting.get_zodiac_year_for_date(datetime.now())
+        lunar_year = (
+            requested_lunar_year
+            if requested_lunar_year in available_lunar_years
+            else current_lunar_year
+        )
+        lunar_year, special_year_stats = _lunar_year_special_stats(lunar_year)
+        context.update({
+            "lunar_year": lunar_year,
+            "available_lunar_years": available_lunar_years,
+            "special_year_stats": special_year_stats,
+            "get_number_color": get_number_color,
+        })
+
+    return render_template('index.html', **context)
+
+
+@app.route('/')
+def index():
+    return _render_home(stats_view=False)
+
+
+@app.route('/data-statistics')
+def data_statistics_page():
+    """首页风格的数据统计页（与个人中心解耦）。"""
+    return _render_home(stats_view=True)
 
 
 _LUNAR_HEAVENLY_STEMS = ('甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸')
@@ -15294,15 +15400,34 @@ def chat_page():
                     if num:
                         number_to_zodiac[num] = zodiacs[i]
     
+    def _attach_number_zodiacs(records):
+        """为每个号码球附带生肖，供开奖结果列表在号码下方显示。
+
+        优先使用记录自带的 raw_zodiac（与 no 顺序一一对应），缺失时用
+        number_to_zodiac 映射补齐；特码生肖沿用 sno_zodiac。
+        """
+        for record in records:
+            no = record.get('no') or []
+            raw_zodiac = record.get('raw_zodiac') or ''
+            raw_list = [z.strip() for z in str(raw_zodiac).split(',') if z.strip()]
+            zodiacs = []
+            for idx, num in enumerate(no):
+                # 优先用简体映射（与特码生肖一致），raw_zodiac 仅作兜底
+                z = number_to_zodiac.get(num, '')
+                if not z and idx < len(raw_list):
+                    z = raw_list[idx]
+                zodiacs.append(z)
+            record['no_zodiacs'] = zodiacs
+            sno = record.get('sno')
+            record['sno_zodiac'] = number_to_zodiac.get(sno, '')
+
     hk_all_yearly_data = get_yearly_data('hk', current_year)
     hk_data_sorted = sorted(hk_all_yearly_data, key=lambda x: x.get('date', ''), reverse=True)
     hk_latest_10 = hk_data_sorted[:10]
-    for record in hk_latest_10:
-        # 使用澳门的生肖对应关系
-        sno = record.get('sno')
-        record['sno_zodiac'] = number_to_zodiac.get(sno, '')
+    _attach_number_zodiacs(hk_latest_10)
 
     macau_latest_10 = get_yearly_data('macau', current_year)[:10]
+    _attach_number_zodiacs(macau_latest_10)
 
     ball_colors = {
         'red': RED_BALLS,
@@ -15314,6 +15439,47 @@ def chat_page():
                            hk_results=hk_latest_10, 
                            macau_results=macau_latest_10,
                            ball_colors=json.dumps(ball_colors))
+
+def _call_chat_completion_with_retries(ai_config, system_prompt, user_message, temperature=0.7, max_attempts=2):
+    """聊天室专用 AI 调用：带重试与受控超时，使用聊天 system prompt。
+
+    复用项目统一的 AI HTTP 超时配置，避免单次网络抖动或上游偶发 5xx/429
+    直接把请求打成 500；重试时略微抬高 temperature，降低卡在空回复的概率。
+    """
+    payload = {
+        "model": ai_config['model'],
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_message},
+        ],
+        "temperature": temperature,
+    }
+    headers = {"Authorization": f"Bearer {ai_config['api_key']}", "Content-Type": "application/json"}
+    last_error = None
+    for attempt in range(max(1, int(max_attempts))):
+        try:
+            response = requests.post(
+                ai_config['api_url'],
+                json=payload,
+                headers=headers,
+                timeout=_ai_http_timeout(),
+            )
+            response.raise_for_status()
+            if not response.encoding or response.encoding.lower() in ("iso-8859-1", "latin-1"):
+                response.encoding = "utf-8"
+            content = response.json()['choices'][0]['message']['content']
+            if str(content or "").strip():
+                return content
+            last_error = ValueError("empty AI reply")
+        except Exception as exc:
+            last_error = exc
+        if attempt + 1 < max_attempts:
+            temperature = round(_clamp(float(temperature or 0.7) + 0.05, 0.2, 0.95), 2)
+            time.sleep(0.4 * (attempt + 1))
+    if last_error:
+        raise last_error
+    return ""
+
 
 @app.route('/api/chat', methods=['POST'])
 def handle_chat():
@@ -15328,18 +15494,28 @@ def handle_chat():
     if not user_message:
         return jsonify({"reply": "错误：未能获取到您发送的消息。"}), 400
     system_prompt = "你是一个精通香港和澳门六合彩数据分析的AI助手，知识渊博，回答友好。请根据用户的提问，提供相关的历史知识、数据规律或普遍性建议。不要提供具体的投资建议。"
-    payload = {"model": ai_config['model'], "messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_message}], "temperature": 0.7}
-    headers = {"Authorization": f"Bearer {ai_config['api_key']}", "Content-Type": "application/json"}
     try:
-        response = requests.post(ai_config['api_url'], json=payload, headers=headers, timeout=60)
-        response.raise_for_status()
-        if not response.encoding or response.encoding.lower() in ("iso-8859-1", "latin-1"):
-            response.encoding = "utf-8"
-        ai_reply = response.json()['choices'][0]['message']['content']
+        ai_reply = _call_chat_completion_with_retries(ai_config, system_prompt, user_message)
+        if not str(ai_reply or "").strip():
+            return jsonify({"reply": "AI 返回了空内容，请换个问法再试一次。"}), 502
         return jsonify({"reply": ai_reply})
+    except requests.exceptions.HTTPError as e:
+        status = getattr(getattr(e, 'response', None), 'status_code', None)
+        print(f"Error calling AI chat API (HTTP {status}): {e}")
+        if status == 429:
+            return jsonify({"reply": "AI 服务请求过于频繁，请稍后再试。"}), 429
+        if status and 500 <= status < 600:
+            return jsonify({"reply": "AI 服务暂时不可用，请稍后再试。"}), 502
+        return jsonify({"reply": "AI 接口返回错误，请检查后台 API 地址与模型配置。"}), 502
+    except requests.exceptions.Timeout:
+        print("Error calling AI chat API: timeout")
+        return jsonify({"reply": "AI 服务响应超时，请稍后再试。"}), 504
+    except requests.exceptions.ConnectionError:
+        print("Error calling AI chat API: connection error")
+        return jsonify({"reply": "无法连接 AI 服务，请检查后台 API 地址配置。"}), 502
     except Exception as e:
         print(f"Error calling AI chat API: {e}")
-        return jsonify({"reply": f"抱歉，调用AI时遇到错误，请稍后再试。"}), 500
+        return jsonify({"reply": "抱歉，调用AI时遇到错误，请稍后再试。"}), 500
 
 def send_winning_notification_email(user, prediction, region):
     """发送预测命中通知邮件"""
