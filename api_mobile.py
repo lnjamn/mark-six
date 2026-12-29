@@ -417,6 +417,7 @@ def _user_payload(user):
         "username": user.username,
         "email": user.email,
         "is_active": user.is_active,
+        "is_admin": bool(user.is_admin),
         "show_normal_numbers": bool(user.show_normal_numbers),
     }
 
@@ -427,6 +428,11 @@ def _start_user_session(user):
     user.login_count = (user.login_count or 0) + 1
     db.session.commit()
 
+    # 登录成功后轮换 CSRF token，避免登录前会话里的 token 继续有效
+    session.pop("_csrf_token", None)
+    session.pop("_mobile_csrf_token", None)
+    session["_csrf_token"] = secrets.token_urlsafe(32)
+    session["_mobile_csrf_token"] = secrets.token_urlsafe(32)
     session["user_id"] = user.id
     session["username"] = user.username
     session["is_admin"] = user.is_admin
@@ -565,6 +571,15 @@ def _require_active_user():
         return None, error
     if not user.is_active:
         return None, _json_error("activation required", status=403, code="activation_required")
+    return user, None
+
+
+def _require_admin_user():
+    user, error = _require_active_user()
+    if error:
+        return None, error
+    if not user.is_admin:
+        return None, _json_error("admin required", status=403, code="admin_required")
     return user, None
 
 
@@ -726,8 +741,8 @@ def api_forgot_password():
     try:
         send_reset_email(user.email, user.username, reset_token)
     except Exception as e:
+        # 与邮箱不存在时保持一致，避免借 SMTP 失败与否枚举已注册邮箱
         print(f"Mobile password reset email failed: {e}")
-        return _json_error("password reset email failed", status=500, code="email_failed")
 
     return jsonify({"success": True, "message": generic_message})
 
@@ -1624,6 +1639,7 @@ def api_me():
                 "username": user.username,
                 "email": user.email,
                 "is_active": user.is_active,
+                "is_admin": bool(user.is_admin),
                 "show_normal_numbers": bool(user.show_normal_numbers),
                 "activation_expires_at": user.activation_expires_at.isoformat()
                 if user.activation_expires_at
@@ -1652,6 +1668,7 @@ def api_update_prediction_display_settings():
                 "username": user.username,
                 "email": user.email,
                 "is_active": user.is_active,
+                "is_admin": bool(user.is_admin),
                 "show_normal_numbers": bool(user.show_normal_numbers),
                 "activation_expires_at": user.activation_expires_at.isoformat()
                 if user.activation_expires_at
@@ -1863,16 +1880,22 @@ def api_prediction_summaries():
 
 @mobile_api_bp.route("/update_data", methods=["POST"])
 def api_update_data():
-    _, error = _require_active_user()
+    user, error = _require_admin_user()
     if error:
         return error
+
+    # 与 Web 端 /api/update_data 口径一致，仅管理员可触发全站开奖更新；
+    # 额外按账号与 IP 双重限流，防止误触导致高成本任务反复执行。
+    if (
+        _rate_limited(f"mobile_update_data:user:{user.id}", 6, 3600)
+        or _rate_limited(f"mobile_update_data:{_client_ip()}", 6, 3600)
+    ):
+        return _json_error("too many update attempts", status=429, code="rate_limited")
 
     payload = request.get_json(silent=True) or {}
     region = str(payload.get("region") or "all").strip()
     if region not in {"all", "hk", "macau"}:
         return _json_error("region is invalid")
-    if _rate_limited(f"mobile_update_data:{_client_ip()}:{region}", 6, 3600):
-        return _json_error("too many update attempts", status=429, code="rate_limited")
 
     try:
         from app import (
